@@ -50,25 +50,29 @@ body.bon .error { color: #a3261c; min-height: 1.4em; margin: 6px 0; }
 body.bon .timing { font-size: 0.8rem; color: #566; }
 
 #crop-host { margin: 12px 0; }
-.crop-view { position: relative; display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; touch-action: none; user-select: none; }
-.crop-view canvas { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #222; }
+.crop-view { position: relative; display: block; width: min(100%, calc(70vh * var(--ar, 1))); margin: 0 auto; overflow: hidden; touch-action: none; user-select: none; background: #222; }
+.crop-view canvas { display: block; width: 100%; height: auto; }
+/* The dimming outside the rectangle stays inside the photo (overflow hidden above), so the buttons never look disabled. */
 .crop-box {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid #f5b800;
-  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+  border: 3px solid #f5b800;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
   cursor: move;
   touch-action: none;
 }
-.crop-handle { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; background: #f5b800; border: 2px solid #16301a; touch-action: none; }
+.crop-box[hidden] { display: none; }
+.crop-handle { position: absolute; width: 30px; height: 30px; background: #f5b800; border: 2px solid #16301a; touch-action: none; }
 .crop-handle.nw { left: 0; top: 0; cursor: nwse-resize; }
-.crop-handle.n { left: 50%; top: 0; cursor: ns-resize; }
-.crop-handle.ne { left: 100%; top: 0; cursor: nesw-resize; }
-.crop-handle.e { left: 100%; top: 50%; cursor: ew-resize; }
-.crop-handle.se { left: 100%; top: 100%; cursor: nwse-resize; }
-.crop-handle.s { left: 50%; top: 100%; cursor: ns-resize; }
-.crop-handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
-.crop-handle.w { left: 0; top: 50%; cursor: ew-resize; }
+.crop-handle.n { left: calc(50% - 15px); top: 0; cursor: ns-resize; }
+.crop-handle.ne { right: 0; top: 0; cursor: nesw-resize; }
+.crop-handle.e { right: 0; top: calc(50% - 15px); cursor: ew-resize; }
+.crop-handle.se { right: 0; bottom: 0; cursor: nwse-resize; }
+.crop-handle.s { left: calc(50% - 15px); bottom: 0; cursor: ns-resize; }
+.crop-handle.sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.crop-handle.w { left: 0; top: calc(50% - 15px); cursor: ew-resize; }
+
+#boxes-host canvas { display: block; width: 100%; height: auto; border: 2px solid #16301a; }
 
 #read-progress { width: 100%; height: 20px; }
 
@@ -76,8 +80,9 @@ body.bon .timing { font-size: 0.8rem; color: #566; }
 .row { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 2px dashed #b8c9b4; }
 .strip { display: block; width: 100%; height: auto; margin-bottom: 6px; background: #fff; border: 2px solid #16301a; }
 .row-fields { display: flex; gap: 8px; }
-body.bon .row-fields input:first-child { flex: 1; min-width: 0; }
-body.bon .row-fields input.price { flex: none; width: 6.5em; text-align: right; }
+body.bon .row-fields { flex-wrap: wrap; }
+body.bon .row-fields input:first-child { flex: 1 1 100%; min-width: 0; }
+body.bon .row-fields input.price { flex: 1; min-width: 0; text-align: right; }
 body.bon .row-fields .del { flex: none; width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
 #sum { font-weight: 600; }
 
@@ -97,3 +102,5 @@ body.bon .row-fields .del { flex: none; width: 44px; padding: 0; font-size: 1.4r
 #photo-wrap { overflow: auto; max-height: 80vh; border: 2px solid #16301a; }
 #photo-wrap img { display: block; width: 100%; height: auto; cursor: zoom-in; }
 #photo-wrap.zoomed img { width: 200%; max-width: none; cursor: zoom-out; }
+
+body.bon [hidden] { display: none !important; }

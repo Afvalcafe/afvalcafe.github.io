@@ -38,12 +38,22 @@ test.describe('bon delen', () => {
     await page.goto('bon.html');
     await page.locator('#gallery').setInputFiles({ name: 'bon.png', mimeType: 'image/png', buffer: await receiptPng(page) });
     await expect(page.locator('#step-crop')).toBeVisible();
-    await page.locator('#rotate').click();
-    await page.locator('#rotate').click();
-    await page.locator('#rotate').click();
-    await page.locator('#rotate').click();
+    // Four turns bring it back upright; cropping needs its own "done" button and must not dim the other buttons.
+    for (let i = 0; i < 4; i++) await page.locator('#rotate').click();
+    await page.locator('#crop-start').click();
+    await expect(page.locator('.crop-box')).toBeVisible();
+    await expect(page.locator('#crop-ok')).toBeVisible();
+    await expect(page.locator('#photo-buttons')).toBeHidden();
+    await page.locator('#crop-ok').click();
+    await expect(page.locator('.crop-box')).toBeHidden();
+    await expect(page.locator('#photo-buttons')).toBeVisible();
     await page.locator('#read').click();
-    await expect(page.locator('#step-review')).toBeVisible({ timeout: 120_000 });
+    // First the whole photo with boxes around what was read, then the rows.
+    await expect(page.locator('#step-boxes')).toBeVisible({ timeout: 120_000 });
+    await expect(page.locator('#boxes-host canvas')).toBeVisible();
+    await page.locator('#boxes-ok').click();
+    await expect(page.locator('#step-review')).toBeVisible();
+    await expect(page.locator('#bon-total')).toHaveValue('22,30');
     console.log(await page.locator('#timing').textContent());
 
     const texts = await page.locator('#rows .row-fields input:not(.price)').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));

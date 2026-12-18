@@ -38,20 +38,35 @@
       </section>
 
       <section id="step-crop" hidden>
-        <h2>Snij de bon uit</h2>
-        <p>Sleep de hoeken en randen zodat alleen de bon overblijft. Staat hij scheef op zijn kant, draai hem dan eerst.</p>
+        <h2>Is de bon goed te zien?</h2>
+        <p id="crop-help">Staat de bon rechtop en vult hij het beeld? Dan kun je hem lezen. Anders draai je hem eerst of snij je hem uit.</p>
         <div id="crop-host"></div>
-        <div class="buttons">
+        <div class="buttons" id="photo-buttons">
+          <button type="button" id="crop-start">Uitsnijden</button>
           <button type="button" id="rotate">Draai</button>
           <button type="button" id="retake">Andere foto</button>
           <button type="button" id="read" class="primary">Lees de bon</button>
+        </div>
+        <div class="buttons" id="crop-buttons" hidden>
+          <button type="button" id="crop-ok" class="primary">✓ Klaar met uitsnijden</button>
+          <button type="button" id="crop-cancel">Annuleer</button>
         </div>
       </section>
 
       <section id="step-read" hidden>
         <h2>Bon lezen…</h2>
-        <progress id="read-progress" max="100" value="0"></progress>
+        <progress id="read-progress"></progress>
         <p id="read-status" role="status"></p>
+      </section>
+
+      <section id="step-boxes" hidden>
+        <h2>Dit hebben we gelezen</h2>
+        <p>Groen: regels met een prijs. Oranje: het totaal. Grijs: de rest. Mist er een regel, dan kun je hem straks zelf toevoegen.</p>
+        <div id="boxes-host"></div>
+        <div class="buttons">
+          <button type="button" id="boxes-back">Andere uitsnede</button>
+          <button type="button" id="boxes-ok" class="primary">Naar de regels</button>
+        </div>
       </section>
 
       <section id="step-review" hidden>
@@ -59,6 +74,10 @@
         <p>Onder elke uitsnede staat wat we ervan gemaakt hebben. Verbeter wat niet klopt, haal weg wat geen regel is, voeg toe wat mist.</p>
         <ol id="rows"></ol>
         <button type="button" id="add-row">Regel toevoegen</button>
+        <div class="field">
+          <label for="bon-total">Totaal op de bon</label>
+          <input id="bon-total" inputmode="decimal" placeholder="0,00">
+        </div>
         <p id="sum" role="status"></p>
         <p id="timing" class="timing"></p>
 

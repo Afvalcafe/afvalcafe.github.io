@@ -25,5 +25,5 @@ dist/
 test-results/
 playwright-report/
 
-# OCR files copied from node_modules by vite.config.ts
-public/ocr/
+# onnxruntime files copied from node_modules by vite.config.ts
+public/ocr-runtime/

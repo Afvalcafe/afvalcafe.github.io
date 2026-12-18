@@ -8,7 +8,7 @@ import { storage } from './storage';
 import { cropEditor } from './receipt/crop';
 import { cropCanvas, readPhoto, toJpegDataUrl } from './receipt/photo';
 import { prepare, readLines, stopOcr } from './receipt/ocr';
-import { parseReceipt, type Box } from './receipt/parse';
+import { parseReceipt, type Box, type OcrLine, type Parsed } from './receipt/parse';
 import { euro, parseCents, serviceOn } from './receipt/money';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -50,7 +50,7 @@ function parseReceiptJson(text: string | undefined): Receipt | null {
 
 function create() {
   $('create').hidden = false;
-  const steps = ['step-photo', 'step-crop', 'step-read', 'step-review', 'step-done'];
+  const steps = ['step-photo', 'step-crop', 'step-read', 'step-boxes', 'step-review', 'step-done'];
   const crop = cropEditor($('crop-host'));
   let tapAt = 0;
   let timing = '';
@@ -63,7 +63,6 @@ function create() {
     strip?: string;
   }
   let rows: Row[] = [];
-  let receiptTotal: number | undefined;
 
   // --- 1. photo ---
   // The camera app takes over the screen; the time from the tap to the photo is not our code, so it is measured from the tap.
@@ -84,6 +83,7 @@ function create() {
       try {
         const t0 = performance.now();
         crop.setPhoto(await readPhoto(file));
+        setCropping(false);
         timing = `Camera ${((t0 - tapAt) / 1000).toFixed(1)} s · foto ${((performance.now() - t0) / 1000).toFixed(1)} s`;
         show(steps, 'step-crop');
       } catch {
@@ -92,56 +92,98 @@ function create() {
     });
   }
 
-  // --- 2. crop ---
+  // --- 2. look at the photo: rotate, crop (with a clear "done" button), or read it as it is ---
+  const setCropping = (on: boolean) => {
+    $('photo-buttons').hidden = on;
+    $('crop-buttons').hidden = !on;
+    $('crop-help').textContent = on
+      ? 'Sleep de gele hoeken en randen zodat alleen de bon overblijft. Druk daarna op "Klaar met uitsnijden".'
+      : 'Staat de bon rechtop en vult hij het beeld? Dan kun je hem lezen. Anders draai je hem eerst of snij je hem uit.';
+  };
+  $('crop-start').addEventListener('click', () => {
+    crop.start();
+    setCropping(true);
+  });
+  $('crop-ok').addEventListener('click', () => {
+    crop.apply();
+    setCropping(false);
+  });
+  $('crop-cancel').addEventListener('click', () => {
+    crop.cancel();
+    setCropping(false);
+  });
   $('rotate').addEventListener('click', () => crop.rotate());
   $('retake').addEventListener('click', () => show(steps, 'step-photo'));
   $('read').addEventListener('click', () => void readReceipt());
 
   // --- 3. read ---
+  let lines: OcrLine[] = [];
+  let parsed: Parsed = { rows: [] };
+
   async function readReceipt() {
     show(steps, 'step-read');
-    const bar = $<HTMLProgressElement>('read-progress');
-    bar.value = 0;
     $('read-status').textContent = 'Voorbereiden…';
     const t0 = performance.now();
-    cropped = crop.result();
+    cropped = crop.photo();
     prepared = prepare(cropped);
     try {
-      const lines = await readLines(prepared, (pct, status) => {
-        bar.value = pct;
-        $('read-status').textContent = status === 'recognizing text' ? `Tekst lezen… ${pct}%` : 'Taalbestand laden…';
-      });
+      lines = await readLines(prepared, (text) => ($('read-status').textContent = text));
       console.debug('ocr lines', JSON.stringify(lines.map((l) => l.text)));
-      const parsed = parseReceipt(lines);
-      receiptTotal = parsed.totalCents;
-      if (parsed.servicePct !== undefined) $<HTMLInputElement>('service').value = String(parsed.servicePct).replace('.', ',');
-      rows = parsed.rows.map((r) => ({ text: r.text, price: (r.cents / 100).toFixed(2).replace('.', ','), strip: r.box ? strip(prepared!, r.box) : undefined }));
+      parsed = parseReceipt(lines);
       timing += ` · lezen ${((performance.now() - t0) / 1000).toFixed(1)} s (${lines.length} regels)`;
     } catch (e) {
       console.error(e);
-      rows = [];
-      receiptTotal = undefined;
+      lines = [];
+      parsed = { rows: [] };
       timing += ' · lezen mislukt';
     }
-    void stopOcr();
+    stopOcr();
+    if (parsed.servicePct !== undefined) $<HTMLInputElement>('service').value = String(parsed.servicePct).replace('.', ',');
+    $<HTMLInputElement>('bon-total').value = parsed.totalCents !== undefined ? (parsed.totalCents / 100).toFixed(2).replace('.', ',') : '';
+    $('boxes-host').replaceChildren(drawBoxes(prepared, lines, parsed));
+    show(steps, 'step-boxes');
+  }
+
+  // The whole photo with a box around everything that was read: green = became a row, orange = the total, grey = rest.
+  function drawBoxes(src: HTMLCanvasElement, all: OcrLine[], p: Parsed) {
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(src, 0, 0);
+    const rowLines = new Set(p.rows.map((r) => r.line));
+    g.lineWidth = Math.max(2, src.width / 300);
+    all.forEach((l, i) => {
+      g.strokeStyle = i === p.totalLine ? '#f08c00' : rowLines.has(i) ? '#2f9e44' : 'rgba(110,110,110,0.7)';
+      for (const part of l.parts ?? [{ box: l.box }]) g.strokeRect(part.box.x0, part.box.y0, part.box.x1 - part.box.x0, part.box.y1 - part.box.y0);
+    });
+    return c;
+  }
+  $('boxes-back').addEventListener('click', () => show(steps, 'step-crop'));
+  $('boxes-ok').addEventListener('click', () => {
+    rows = parsed.rows.map((r) => ({ text: r.text, price: (r.cents / 100).toFixed(2).replace('.', ','), strip: r.box ? strip(prepared!, r.box) : undefined }));
     if (rows.length === 0) rows = [{ text: '', price: '' }];
     $('timing').textContent = timing;
     renderRows();
     show(steps, 'step-review');
-  }
+  });
 
-  // A thin slice of the photo around one text line, shown above its row so you can compare by eye.
+  // A slice of the photo around one text line (cut to the line's own width, so the text is as big as it can be), shown above
+  // its row so you can compare by eye.
   function strip(src: HTMLCanvasElement, b: Box) {
-    const pad = Math.round((b.y1 - b.y0) * 0.35) + 2;
-    const y0 = Math.max(0, b.y0 - pad);
-    const y1 = Math.min(src.height, b.y1 + pad);
-    const k = Math.min(1, 900 / src.width);
-    const c = cropCanvas(src, 0, y0, src.width, y1 - y0);
+    const h = b.y1 - b.y0;
+    const padY = Math.round(h * 0.45) + 2;
+    const padX = Math.round(h * 0.6);
+    const x0 = Math.max(0, b.x0 - padX);
+    const x1 = Math.min(src.width, b.x1 + padX);
+    const y0 = Math.max(0, b.y0 - padY);
+    const y1 = Math.min(src.height, b.y1 + padY);
+    const k = Math.min(1, 900 / (x1 - x0));
     const out = document.createElement('canvas');
-    out.width = Math.round(c.width * k);
-    out.height = Math.round(c.height * k);
-    out.getContext('2d')!.drawImage(c, 0, 0, out.width, out.height);
-    return out.toDataURL('image/jpeg', 0.7);
+    out.width = Math.round((x1 - x0) * k);
+    out.height = Math.round((y1 - y0) * k);
+    out.getContext('2d')!.drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, out.width, out.height);
+    return out.toDataURL('image/jpeg', 0.75);
   }
 
   // --- 4. review ---
@@ -201,13 +243,14 @@ function create() {
   const sumOf = () => rows.reduce((s, r) => s + (parseCents(r.price) ?? 0), 0);
   function updateSum() {
     const sum = sumOf();
-    let text = `Samen: ${euro(sum)}`;
-    if (receiptTotal !== undefined) {
-      text += sum === receiptTotal ? ` (klopt met het totaal op de bon)` : ` – op de bon staat ${euro(receiptTotal)}, verschil ${euro(receiptTotal - sum)}`;
-    }
+    const typed = $<HTMLInputElement>('bon-total').value.trim();
+    const total = typed ? parseCents(typed) : null;
+    let text = `De regels samen: ${euro(sum)}`;
+    if (total !== null) text += sum === total ? ' ✓ klopt met het totaal op de bon' : ` – het totaal op de bon is ${euro(total)}, verschil ${euro(total - sum)}`;
     $('sum').textContent = text;
-    $('sum').classList.toggle('bad', receiptTotal !== undefined && sum !== receiptTotal);
+    $('sum').classList.toggle('bad', total !== null && sum !== total);
   }
+  $('bon-total').addEventListener('input', updateSum);
 
   // --- 5. share ---
   $('share').addEventListener('click', async () => {

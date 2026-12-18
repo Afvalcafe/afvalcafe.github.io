@@ -1,77 +1,69 @@
-// Text recognition on the phone, no server: Tesseract (WebAssembly) in a Web Worker, run from our own files in
-// public/ocr/ (copied from node_modules by vite.config.ts). Dutch language data only; ~3 MB, loaded on first use.
+// Text recognition on the phone, no server: PaddleOCR (PP-OCRv6 tiny, ~6 MB) through onnxruntime-web, in a Web Worker
+// (src/receipt/ocr-worker.ts). Tesseract was tried first and was not good enough on real receipts.
 
-import { createWorker, PSM, type Worker } from 'tesseract.js';
 import type { Box, OcrLine } from './parse';
+import type { WorkerIn, WorkerOut } from './ocr-worker';
 
-let worker: Promise<Worker> | undefined;
+let worker: Worker | undefined;
 
-function getWorker(onProgress: (pct: number, status: string) => void) {
-  const base = new URL(`${import.meta.env.BASE_URL}ocr/`, location.href).href;
-  worker ??= createWorker('nld', 1, {
-    workerPath: `${base}worker.min.js`,
-    corePath: `${base}core`,
-    langPath: `${base}lang`,
-    logger: (m: { status: string; progress: number }) => progressHandler(Math.round(m.progress * 100), m.status),
-  }).then(async (w) => {
-    // One block of text: with automatic layout Tesseract splits the price column from the item names.
-    await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: '1' });
-    return w;
-  });
-  progressHandler = onProgress;
-  return worker;
-}
-let progressHandler: (pct: number, status: string) => void = () => {};
-
-// Grayscale and stretch the contrast so faded thermal paper reads better, and enlarge small crops.
+// The photo as it goes to the reader. Grayscale and contrast stretching were tried and made the hard (crumpled, dim) receipt
+// worse, since PaddleOCR copes with the light by itself; only a very small crop is enlarged.
 export function prepare(src: HTMLCanvasElement): HTMLCanvasElement {
-  const k = src.width < 1400 ? Math.min(2.5, 1800 / src.width) : 1;
+  if (src.width >= 700) return src;
   const c = document.createElement('canvas');
-  c.width = Math.round(src.width * k);
-  c.height = Math.round(src.height * k);
-  const g = c.getContext('2d', { willReadFrequently: true })!;
+  c.width = src.width * 2;
+  c.height = src.height * 2;
+  const g = c.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
   g.drawImage(src, 0, 0, c.width, c.height);
-  const img = g.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  const hist = new Uint32Array(256);
-  for (let i = 0; i < d.length; i += 4) {
-    const y = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-    d[i] = d[i + 1] = d[i + 2] = y;
-    hist[y]++;
-  }
-  // Black point at the 1st percentile, white point at the 70th: paper is the bulk of a receipt photo.
-  const pixels = d.length / 4;
-  const at = (frac: number) => {
-    let sum = 0;
-    for (let v = 0; v < 256; v++) if ((sum += hist[v]) >= pixels * frac) return v;
-    return 255;
-  };
-  const lo = at(0.01);
-  const hi = Math.max(lo + 40, at(0.7));
-  for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, ((d[i] - lo) * 255) / (hi - lo)));
-  g.putImageData(img, 0, 0);
   return c;
 }
 
-interface RawLine {
-  text: string;
-  bbox: Box;
-}
-interface RawBlocks {
-  blocks?: { paragraphs: { lines: RawLine[] }[] }[] | null;
+// Paddle returns text pieces grouped per row; join each row left to right, with spaces roughly as wide as the gap
+// (the parser treats a wide gap in front of a word as noise, and a price column as separate from the name).
+function toLines(rows: Extract<WorkerOut, { type: 'result' }>['lines']): OcrLine[] {
+  return rows
+    .filter((row) => row.length > 0)
+    .map((row) => {
+      const parts = [...row].sort((a, b) => a.x - b.x);
+      const chars = parts.reduce((n, p) => n + p.text.length, 0) || 1;
+      const charW = parts.reduce((w, p) => w + p.width, 0) / chars;
+      let text = '';
+      parts.forEach((p, i) => {
+        if (i > 0) {
+          const gap = p.x - (parts[i - 1].x + parts[i - 1].width);
+          text += ' '.repeat(Math.max(1, Math.min(12, Math.round(gap / charW))));
+        }
+        text += p.text;
+      });
+      const box: Box = {
+        x0: Math.min(...parts.map((p) => p.x)),
+        y0: Math.min(...parts.map((p) => p.y)),
+        x1: Math.max(...parts.map((p) => p.x + p.width)),
+        y1: Math.max(...parts.map((p) => p.y + p.height)),
+      };
+      return { text: text.trim(), box, parts: parts.map((p) => ({ text: p.text, box: { x0: p.x, y0: p.y, x1: p.x + p.width, y1: p.y + p.height } })) };
+    })
+    .sort((a, b) => a.box.y0 - b.box.y0);
 }
 
-export async function readLines(canvas: HTMLCanvasElement, onProgress: (pct: number, status: string) => void): Promise<OcrLine[]> {
-  const w = await getWorker(onProgress);
-  const { data } = await w.recognize(canvas, {}, { blocks: true });
-  const lines = ((data as unknown as RawBlocks).blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
-  return lines.map((l) => ({ text: l.text.trim(), box: { x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1 } })).sort((a, b) => a.box.y0 - b.box.y0);
+export async function readLines(canvas: HTMLCanvasElement, onStatus: (text: string) => void): Promise<OcrLine[]> {
+  const w = (worker ??= new Worker(new URL('./ocr-worker.ts', import.meta.url), { type: 'module' }));
+  const image = await createImageBitmap(canvas);
+  return new Promise((resolve, reject) => {
+    w.onmessage = (e: MessageEvent<WorkerOut>) => {
+      if (e.data.type === 'status') onStatus(e.data.text);
+      else if (e.data.type === 'result') resolve(toLines(e.data.lines));
+      else reject(new Error(e.data.message));
+    };
+    w.onerror = (e) => reject(new Error(e.message));
+    const base = new URL(import.meta.env.BASE_URL, location.href).href;
+    w.postMessage({ base, image } satisfies WorkerIn, [image]);
+  });
 }
 
-// Free the memory (the language model is tens of MB in RAM) once the receipt is read.
-export async function stopOcr() {
-  const w = worker;
+// Free the memory (models and the WebAssembly heap are tens of MB) once the receipt is read.
+export function stopOcr() {
+  worker?.terminate();
   worker = undefined;
-  if (w) await (await w).terminate();
 }

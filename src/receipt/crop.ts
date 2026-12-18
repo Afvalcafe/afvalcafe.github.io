@@ -1,12 +1,16 @@
-// A crop rectangle over a photo: 8 handles (corners and edges) plus a rotate button, so a sideways or wide photo can be
-// straightened and the table around the receipt cut off before reading it. Coordinates are fractions of the photo.
+// The photo of the receipt, with an optional crop rectangle (8 handles: corners and edges) and a rotate action, so a sideways
+// photo can be straightened and the table around the receipt cut off before reading it. The rectangle is only there between
+// start() and apply()/cancel(); applying replaces the photo by the cut-out. Coordinates are fractions of the photo.
 
 import { cropCanvas, rotate90 } from './photo';
 
 export interface CropEditor {
   setPhoto(canvas: HTMLCanvasElement): void;
   rotate(): void;
-  result(): HTMLCanvasElement;
+  start(): void; // show the crop rectangle
+  apply(): void; // cut the photo down to the rectangle
+  cancel(): void; // hide the rectangle, keep the photo as it was
+  photo(): HTMLCanvasElement; // the photo as it is now (cropped and rotated so far)
 }
 
 const MIN = 0.08; // smallest crop side, as a fraction
@@ -18,6 +22,7 @@ export function cropEditor(host: HTMLElement): CropEditor {
   const shown = document.createElement('canvas');
   const box = document.createElement('div');
   box.className = 'crop-box';
+  box.hidden = true;
   view.append(shown, box);
   host.append(view);
 
@@ -49,8 +54,9 @@ export function cropEditor(host: HTMLElement): CropEditor {
     shown.width = Math.round(c.width * k);
     shown.height = Math.round(c.height * k);
     shown.getContext('2d')!.drawImage(c, 0, 0, shown.width, shown.height);
-    shown.style.aspectRatio = `${c.width} / ${c.height}`;
+    view.style.setProperty('--ar', String(c.width / c.height)); // the view is as wide as the photo can be shown at 70vh high, so the rectangle lines up
     r = { x0: 0, y0: 0, x1: 1, y1: 1 };
+    box.hidden = true;
     draw();
   }
 
@@ -91,6 +97,17 @@ export function cropEditor(host: HTMLElement): CropEditor {
   return {
     setPhoto: show,
     rotate: () => show(rotate90(photo)),
-    result: () => cropCanvas(photo, r.x0 * photo.width, r.y0 * photo.height, (r.x1 - r.x0) * photo.width, (r.y1 - r.y0) * photo.height),
+    start() {
+      r = { x0: 0.03, y0: 0.03, x1: 0.97, y1: 0.97 };
+      box.hidden = false;
+      draw();
+    },
+    apply() {
+      show(cropCanvas(photo, r.x0 * photo.width, r.y0 * photo.height, (r.x1 - r.x0) * photo.width, (r.y1 - r.y0) * photo.height));
+    },
+    cancel() {
+      box.hidden = true;
+    },
+    photo: () => photo,
   };
 }

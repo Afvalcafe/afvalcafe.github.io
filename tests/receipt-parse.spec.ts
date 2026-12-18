@@ -80,13 +80,49 @@ test.describe('bon lezen', () => {
     expect(servicePct).toBe(10);
   });
   test('losse tekens vooraan zijn geen aantal', () => {
-    const { rows } = parseReceipt(lines('9     Margherita                        11,00', 'fl Tiramisu    7,00', 'EE      House Red      19,00', '2x Lorem ipsum   $ 15.00'));
+    const { rows } = parseReceipt(lines('1Cola   2,80', '9     Margherita                        11,00', 'fl Tiramisu    7,00', 'EE      House Red      19,00', '2x Lorem ipsum   $ 15.00'));
     expect(rows.map((r) => [r.text, r.cents])).toEqual([
+      ['Cola', 280],
       ['Margherita', 1100],
       ['Tiramisu', 700],
       ['House Red', 1900],
       ['Lorem ipsum', 750],
       ['Lorem ipsum', 750],
     ]);
+  });
+  test('Jumbo: aantal- en gewichtsregels horen bij de naam erboven', () => {
+    const { rows, totalCents, totalLine } = parseReceipt(
+      lines(
+        'Bastiaansplein 135',
+        'OMSCHRIJVING     BEDRAG IN €',
+        'JUMB0 TORT. VOLK L',
+        '2 × 0,95      1.90',
+        'COURGETTE         0,79',
+        'JUMB0 LUSDRAAGTAS       0,99',
+        'BIO GEMBER',
+        '0,014 kg X 11,00 €/kg       0,15',
+        'Totaal       7,76',
+        'Betaald:',
+        'MASTERCARD       7,76',
+        'Total:    7,76 EUR',
+        'BTW Totaal      7,03       0.73',
+      ),
+    );
+    expect(rows.map((r) => [r.text, r.cents])).toEqual([
+      ['JUMBO TORT. VOLK L', 95],
+      ['JUMBO TORT. VOLK L', 95],
+      ['COURGETTE', 79],
+      ['JUMBO LUSDRAAGTAS', 99],
+      ['BIO GEMBER', 15],
+    ]);
+    expect(totalCents).toBe(776);
+    expect(totalLine).toBe(8);
+  });
+  test('Bebop: totaal inclusief BTW is het totaal, exclusief niet', () => {
+    const { rows, totalCents } = parseReceipt(
+      lines('2  Ginger beer   € 10,00', 'Totaal exclusief BTW   € 9,17', 'BTW 9%   € 0,83', 'Totaal inclusief BTW   € 10,00', 'Per Kaart   € 10,00'),
+    );
+    expect(rows.map((r) => [r.text, r.cents])).toEqual([['Ginger beer', 500], ['Ginger beer', 500]]);
+    expect(totalCents).toBe(1000);
   });
 });
