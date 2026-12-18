@@ -60,8 +60,8 @@ body.doe-mee main h1 {
 }
 .brand { display: block; margin: 0 0 20px; }
 main h1.brand { margin: 0 0 20px; }
-.logo { display: block; margin: 0 auto; width: min(420px, 80%); height: auto; }
-.sub .logo { width: min(240px, 60%); }
+.logo { display: block; margin: 0 auto; width: min(240px, 60%); height: auto; }
+.sub .logo { width: min(140px, 40%); }
 main a { pointer-events: auto; }
 .lead { font-size: 1.1rem; line-height: 1.8; margin: 28px 0; }
 .hero {
