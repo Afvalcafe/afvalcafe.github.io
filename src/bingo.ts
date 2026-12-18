@@ -1,9 +1,11 @@
 // Afvalpaspoort: 5x5 bingo card. Tap a cell to cross it off; a full row, column or diagonal gives confetti.
-// Static site, so the state only lives in this browser's localStorage.
+// The state is kept in this browser's localStorage. With a username it is also stored on the server (src/storage.ts),
+// so the same card shows up on every device that enters that name. No password: anyone can type a name (accepted).
 
 import '@fontsource/press-start-2p';
 import './bingo.css';
 import { confetti } from './confetti';
+import { storage } from './storage';
 
 const SIZE = 5;
 const STORAGE_KEY = 'afvalcafe-bingo';
@@ -44,6 +46,94 @@ function save() {
   } catch {
     // see load()
   }
+  push();
+}
+
+// --- Server copy, per username ---
+const USER_KEY = 'afvalcafe-bingo-user';
+const form = document.getElementById('who') as HTMLFormElement;
+const nameInput = document.getElementById('username') as HTMLInputElement;
+const syncStatus = document.getElementById('sync')!;
+let user = '';
+let pushTimer: number | undefined;
+
+// "Éva Jansen" and "eva-jansen" are the same card.
+const normalizeName = (raw: string) =>
+  raw.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+const pathOf = (name: string) => `bingo/${name}.json`;
+
+function parseCells(text: string | undefined): number[] | null {
+  if (!text) return null;
+  try {
+    const cells = (JSON.parse(text) as { cells?: unknown }).cells;
+    if (!Array.isArray(cells)) return null;
+    return cells.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < CELLS.length);
+  } catch {
+    return null;
+  }
+}
+
+function push() {
+  if (!user) return;
+  clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(async () => {
+    const name = user;
+    const text = JSON.stringify({ v: 1, cells: [...crossedOut].sort((a, b) => a - b), updatedAt: Date.now() }) + '\n';
+    syncStatus.textContent = 'Opslaan…';
+    pushTimer = undefined;
+    try {
+      await storage.modify([], () => ({ changes: { [pathOf(name)]: text }, result: null }), `bingo: ${name}`);
+      syncStatus.textContent = `Opgeslagen voor ${name}.`;
+    } catch {
+      syncStatus.textContent = 'Opslaan lukt nu niet. Je kaart blijft op dit apparaat staan.';
+    }
+  }, 600);
+}
+
+// Replace the card with the server's copy. A name without a server copy yet adopts this device's ticks.
+async function pull(announce: boolean) {
+  const name = user;
+  if (!name || pushTimer !== undefined) return;
+  try {
+    const remote = parseCells((await storage.read([pathOf(name)]))[pathOf(name)]);
+    if (name !== user || pushTimer !== undefined) return;
+    if (remote) {
+      crossedOut.clear();
+      remote.forEach((n) => crossedOut.add(n));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...crossedOut]));
+      } catch {
+        // see load()
+      }
+      updateCelebrated();
+      render();
+      syncStatus.textContent = announce ? `Kaart van ${name} geladen.` : syncStatus.textContent;
+    } else {
+      syncStatus.textContent = `Nieuw: je vakjes staan nu onder ${name}.`;
+      push();
+    }
+  } catch {
+    syncStatus.textContent = 'Laden lukt nu niet. Je kaart blijft op dit apparaat staan.';
+  }
+}
+
+function startForm() {
+  // Without a server (local fallback, e.g. tests and dev) the card stays as it always was, unless ?opslag is in the URL.
+  if (storage.kind === 'local' && !new URLSearchParams(location.search).has('opslag')) return;
+  form.hidden = false;
+  user = localStorage.getItem(USER_KEY) ?? '';
+  nameInput.value = user;
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = normalizeName(nameInput.value);
+    if (!name) return;
+    user = name;
+    nameInput.value = name;
+    localStorage.setItem(USER_KEY, name);
+    void pull(true);
+  });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void pull(false));
+  void pull(true);
 }
 
 const isComplete = (line: number[]) => line.every((n) => crossedOut.has(n));
@@ -101,3 +191,4 @@ document.getElementById('reset')!.addEventListener('click', () => {
 load();
 updateCelebrated();
 render();
+startForm();

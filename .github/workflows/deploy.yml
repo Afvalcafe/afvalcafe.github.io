@@ -31,7 +31,7 @@ jobs:
           mkdir site
           rsync -a \
             --exclude='.git' --exclude='.github' --exclude='node_modules' --exclude='dist' --exclude='site' \
-            --exclude='src' --exclude='public' \
+            --exclude='src' --exclude='public' --exclude='tools' \
             --exclude='package.json' --exclude='package-lock.json' --exclude='tsconfig.json' --exclude='vite.config.ts' \
             ./ site/
           cp -r dist/. site/

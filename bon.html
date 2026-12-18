@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Bon delen – Afval &amp; Café</title>
+</head>
+<body class="sub bon" data-pond="calm">
+  <canvas id="pond" aria-hidden="true"></canvas>
+
+  <nav class="pond-menu" aria-label="Menu">
+    <a href="index.html" class="icon-home" aria-label="Home">
+      <svg class="home-icon" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M4,0 L6,0 L6,1 L7,1 L7,2 L8,2 L8,3 L9,3 L9,10 L1,10 L1,3 L2,3 L2,2 L3,2 L3,1 L4,1 Z M4,10 L4,7 L6,7 L6,10 Z"/></svg>
+      <span class="home-text">Home</span>
+    </a>
+    <a href="over-ons.html">Over ons</a>
+    <a href="galerij.html">Galerij</a>
+    <span class="menu-break" aria-hidden="true"></span>
+    <a href="doe-mee.html">Doe mee</a>
+    <a href="bingo.html">Paspoort</a>
+  </nav>
+
+  <main>
+    <h1>Bon delen</h1>
+
+    <!-- Wie een bon maakt -->
+    <div id="create" hidden>
+      <section id="step-photo">
+        <p>Maak een foto van de bon. Daarna maak je hem bij (uitsnijden), lezen we de regels en deel je een link waarmee iedereen zijn eigen regels aanvinkt en betaalt.</p>
+        <div class="buttons">
+          <button type="button" id="take" class="primary">Maak foto</button>
+          <button type="button" id="pick">Kies foto</button>
+        </div>
+        <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+        <input id="gallery" type="file" accept="image/*" hidden>
+        <p id="photo-error" class="error" role="alert"></p>
+      </section>
+
+      <section id="step-crop" hidden>
+        <h2>Snij de bon uit</h2>
+        <p>Sleep de hoeken en randen zodat alleen de bon overblijft. Staat hij scheef op zijn kant, draai hem dan eerst.</p>
+        <div id="crop-host"></div>
+        <div class="buttons">
+          <button type="button" id="rotate">Draai</button>
+          <button type="button" id="retake">Andere foto</button>
+          <button type="button" id="read" class="primary">Lees de bon</button>
+        </div>
+      </section>
+
+      <section id="step-read" hidden>
+        <h2>Bon lezen…</h2>
+        <progress id="read-progress" max="100" value="0"></progress>
+        <p id="read-status" role="status"></p>
+      </section>
+
+      <section id="step-review" hidden>
+        <h2>Controleer de regels</h2>
+        <p>Onder elke uitsnede staat wat we ervan gemaakt hebben. Verbeter wat niet klopt, haal weg wat geen regel is, voeg toe wat mist.</p>
+        <ol id="rows"></ol>
+        <button type="button" id="add-row">Regel toevoegen</button>
+        <p id="sum" role="status"></p>
+        <p id="timing" class="timing"></p>
+
+        <div class="field">
+          <label for="title">Naam van de bon</label>
+          <input id="title" maxlength="60" placeholder="Bijv. Café De Vlaming, 18 dec">
+        </div>
+        <div class="field">
+          <label for="service">Service of fooi die erbij komt (%)</label>
+          <input id="service" inputmode="decimal" value="0">
+        </div>
+        <div class="field">
+          <label for="payurl">Betaalverzoek (link uit Tikkie of je bank-app)</label>
+          <input id="payurl" type="url" inputmode="url" placeholder="https://tikkie.me/pay/…">
+        </div>
+        <p id="share-error" class="error" role="alert"></p>
+        <div class="buttons">
+          <button type="button" id="share" class="primary">Maak deelbare link</button>
+        </div>
+      </section>
+
+      <section id="step-done" hidden>
+        <h2>Klaar!</h2>
+        <p>Deel deze link. Wie hem heeft, kan de bon zien en zijn regels aanvinken. Anderen kunnen de link niet raden, maar iedereen met de link kan erbij.</p>
+        <input id="link" readonly aria-label="Deelbare link">
+        <div class="buttons">
+          <button type="button" id="copy" class="primary">Kopieer link</button>
+          <button type="button" id="send">Deel…</button>
+          <a id="open" class="button" href="#">Open de link</a>
+        </div>
+        <p id="copied" role="status"></p>
+      </section>
+    </div>
+
+    <!-- Wie betaalt -->
+    <div id="pay" hidden>
+      <p id="pay-error" class="error" role="alert"></p>
+      <section id="pay-main" hidden>
+        <h2 id="pay-title"></h2>
+        <div class="field">
+          <label for="name">Jouw naam</label>
+          <input id="name" maxlength="30" autocomplete="given-name">
+        </div>
+        <p>Vink aan wat jij hebt gehad. Streep je liever niets weg wat al van een ander is.</p>
+        <ul id="items"></ul>
+        <p id="left" role="status"></p>
+        <p id="total" role="status"></p>
+        <p id="pay-note" class="error" role="alert"></p>
+        <div class="buttons">
+          <button type="button" id="save" class="primary">Opslaan</button>
+        </div>
+        <p id="pay-fallback" hidden>Opent het betaalverzoek niet? <a id="pay-link" href="#" rel="noopener noreferrer">Open het hier</a>.</p>
+        <h3>De bon</h3>
+        <div id="photo-wrap"><img id="photo" alt="Foto van de bon" hidden></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/src/pond.ts"></script>
+  <script type="module" src="/src/bon.ts"></script>
+</body>
+</html>

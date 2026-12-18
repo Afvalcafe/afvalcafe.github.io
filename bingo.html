@@ -24,6 +24,14 @@
   <main>
     <h1>Afvalpaspoort</h1>
     <p class="explainer">Vind je iets uit het paspoort tijdens het prikken? Tik het vakje aan om het door te strepen. Dit doen we als we in het café zitten. Een hele rij, kolom of diagonaal is bingo!</p>
+    <form id="who" hidden>
+      <label for="username">Gebruikersnaam: dan staat je voortgang op elk apparaat</label>
+      <div class="who-row">
+        <input id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required>
+        <button type="submit">Laden</button>
+      </div>
+      <p id="sync" role="status"></p>
+    </form>
     <div id="card" role="group" aria-label="Bingokaart"></div>
     <p id="message" role="status"></p>
     <button type="button" id="reset">Opnieuw beginnen</button>

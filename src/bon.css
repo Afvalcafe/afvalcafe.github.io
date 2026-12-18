@@ -1,0 +1,99 @@
+/* Bon delen. The white card, pond and menu come from pond.css; this is only the form inside it. */
+body.bon main {
+  pointer-events: auto;
+  margin-bottom: 120px;
+}
+body.bon main h1 {
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 1.8rem;
+}
+body.bon h2 { margin: 20px 0 8px; font-size: 1.3rem; color: #22502b; }
+body.bon h3 { margin: 24px 0 8px; font-size: 1.1rem; color: #22502b; }
+
+body.bon .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+body.bon button,
+body.bon a.button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: 600 1rem "Comic Sans MS", "Segoe UI", system-ui, sans-serif;
+  color: #16301a;
+  text-decoration: none;
+  background: #fff;
+  border: 3px solid #16301a;
+  box-shadow: 0 4px 0 #16301a;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body.bon button.primary { background: #cfe9c7; }
+body.bon button:active,
+body.bon a.button:active { transform: translateY(2px); box-shadow: 0 2px 0 #16301a; }
+body.bon button:disabled { opacity: 0.5; cursor: default; }
+
+body.bon .field { margin: 14px 0; }
+body.bon label { display: block; font-weight: 600; }
+body.bon input:not([type='checkbox']) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  font: inherit;
+  color: #16301a;
+  background: #fff;
+  border: 3px solid #16301a;
+  border-radius: 0;
+}
+body.bon input.bad,
+body.bon .bad { color: #a3261c; border-color: #a3261c; }
+body.bon .error { color: #a3261c; min-height: 1.4em; margin: 6px 0; }
+body.bon .timing { font-size: 0.8rem; color: #566; }
+
+#crop-host { margin: 12px 0; }
+.crop-view { position: relative; display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; touch-action: none; user-select: none; }
+.crop-view canvas { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #222; }
+.crop-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #f5b800;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+  cursor: move;
+  touch-action: none;
+}
+.crop-handle { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; background: #f5b800; border: 2px solid #16301a; touch-action: none; }
+.crop-handle.nw { left: 0; top: 0; cursor: nwse-resize; }
+.crop-handle.n { left: 50%; top: 0; cursor: ns-resize; }
+.crop-handle.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.crop-handle.e { left: 100%; top: 50%; cursor: ew-resize; }
+.crop-handle.se { left: 100%; top: 100%; cursor: nwse-resize; }
+.crop-handle.s { left: 50%; top: 100%; cursor: ns-resize; }
+.crop-handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.crop-handle.w { left: 0; top: 50%; cursor: ew-resize; }
+
+#read-progress { width: 100%; height: 20px; }
+
+#rows { list-style: none; margin: 0 0 12px; padding: 0; }
+.row { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 2px dashed #b8c9b4; }
+.strip { display: block; width: 100%; height: auto; margin-bottom: 6px; background: #fff; border: 2px solid #16301a; }
+.row-fields { display: flex; gap: 8px; }
+body.bon .row-fields input:first-child { flex: 1; min-width: 0; }
+body.bon .row-fields input.price { flex: none; width: 6.5em; text-align: right; }
+body.bon .row-fields .del { flex: none; width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+#sum { font-weight: 600; }
+
+#link { margin: 8px 0; }
+
+#items { list-style: none; margin: 0; padding: 0; }
+#items li { border-bottom: 2px dashed #b8c9b4; }
+#items label { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: normal; flex-wrap: wrap; }
+#items input[type='checkbox'] { flex: none; width: 24px; height: 24px; accent-color: #2f6b3a; }
+#items .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#items .amount { flex: none; font-variant-numeric: tabular-nums; }
+#items li.taken { color: #888; }
+#items li.taken .name { text-decoration: line-through; }
+#items small { flex-basis: 100%; padding-left: 34px; margin-top: -10px; }
+#total { font-size: 1.15rem; font-weight: 700; }
+
+#photo-wrap { overflow: auto; max-height: 80vh; border: 2px solid #16301a; }
+#photo-wrap img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+#photo-wrap.zoomed img { width: 200%; max-width: none; cursor: zoom-out; }

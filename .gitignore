@@ -24,3 +24,6 @@ dist/
 # Playwright
 test-results/
 playwright-report/
+
+# OCR files copied from node_modules by vite.config.ts
+public/ocr/

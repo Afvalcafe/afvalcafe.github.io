@@ -18,6 +18,8 @@
   },
   "dependencies": {
     "@fontsource/eb-garamond": "^5.3.0",
-    "@fontsource/press-start-2p": "^5.3.0"
+    "@fontsource/press-start-2p": "^5.3.0",
+    "@tesseract.js-data/nld": "^1.0.0",
+    "tesseract.js": "^7.0.0"
   }
 }
