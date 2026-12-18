@@ -54,6 +54,15 @@ test.describe('bon delen', () => {
     await page.locator('#boxes-ok').click();
     await expect(page.locator('#step-review')).toBeVisible();
     await expect(page.locator('#bon-total')).toHaveValue('22,30');
+
+    // The whole photo can be opened while editing, with or without the boxes.
+    await page.locator('.view-photo').first().click();
+    await expect(page.locator('#photo-dialog')).toBeVisible();
+    const withBoxes = await page.locator('#dialog-img').getAttribute('src');
+    await page.locator('#dialog-boxes').uncheck();
+    expect(await page.locator('#dialog-img').getAttribute('src')).not.toBe(withBoxes);
+    await page.locator('#dialog-close').click();
+    await expect(page.locator('#photo-dialog')).toBeHidden();
     console.log(await page.locator('#timing').textContent());
 
     const texts = await page.locator('#rows .row-fields input:not(.price)').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));

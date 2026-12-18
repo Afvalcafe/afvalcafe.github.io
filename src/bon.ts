@@ -141,6 +141,7 @@ function create() {
     if (parsed.servicePct !== undefined) $<HTMLInputElement>('service').value = String(parsed.servicePct).replace('.', ',');
     $<HTMLInputElement>('bon-total').value = parsed.totalCents !== undefined ? (parsed.totalCents / 100).toFixed(2).replace('.', ',') : '';
     $('boxes-host').replaceChildren(drawBoxes(prepared, lines, parsed));
+    plainUrl = boxesUrl = '';
     show(steps, 'step-boxes');
   }
 
@@ -159,6 +160,24 @@ function create() {
     });
     return c;
   }
+  // The whole photo in a dialog while editing, to check that no line was missed (with or without the boxes).
+  let plainUrl = '';
+  let boxesUrl = '';
+  const dialog = $<HTMLDialogElement>('photo-dialog');
+  const dialogImg = $<HTMLImageElement>('dialog-img');
+  const showDialogImg = () => (dialogImg.src = $<HTMLInputElement>('dialog-boxes').checked ? boxesUrl : plainUrl);
+  document.querySelectorAll('.view-photo').forEach((b) =>
+    b.addEventListener('click', () => {
+      plainUrl ||= toJpegDataUrl(prepared!, 2400, 0.8);
+      boxesUrl ||= toJpegDataUrl($('boxes-host').querySelector('canvas')!, 2400, 0.8);
+      showDialogImg();
+      dialogImg.classList.remove('zoomed');
+      dialog.showModal();
+    }),
+  );
+  $('dialog-boxes').addEventListener('change', showDialogImg);
+  dialogImg.addEventListener('click', () => dialogImg.classList.toggle('zoomed'));
+  $('dialog-close').addEventListener('click', () => dialog.close());
   $('boxes-back').addEventListener('click', () => show(steps, 'step-crop'));
   $('boxes-ok').addEventListener('click', () => {
     rows = parsed.rows.map((r) => ({ text: r.text, price: (r.cents / 100).toFixed(2).replace('.', ','), strip: r.box ? strip(prepared!, r.box) : undefined }));

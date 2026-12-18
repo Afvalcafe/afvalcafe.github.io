@@ -72,8 +72,12 @@
       <section id="step-review" hidden>
         <h2>Controleer de regels</h2>
         <p>Onder elke uitsnede staat wat we ervan gemaakt hebben. Verbeter wat niet klopt, haal weg wat geen regel is, voeg toe wat mist.</p>
+        <button type="button" class="view-photo">Bekijk de hele bon</button>
         <ol id="rows"></ol>
-        <button type="button" id="add-row">Regel toevoegen</button>
+        <div class="buttons">
+          <button type="button" id="add-row">Regel toevoegen</button>
+          <button type="button" class="view-photo">Bekijk de hele bon</button>
+        </div>
         <div class="field">
           <label for="bon-total">Totaal op de bon</label>
           <input id="bon-total" inputmode="decimal" placeholder="0,00">
@@ -135,6 +139,15 @@
       </section>
     </div>
   </main>
+
+  <dialog id="photo-dialog" aria-label="De hele bon">
+    <div class="dialog-bar">
+      <label><input type="checkbox" id="dialog-boxes" checked> Toon vakjes</label>
+      <button type="button" id="dialog-close" class="primary">Sluiten</button>
+    </div>
+    <div id="dialog-scroll"><img id="dialog-img" alt="De hele bon"></div>
+    <p class="hint">Tik op de foto om in of uit te zoomen.</p>
+  </dialog>
   <script type="module" src="/src/pond.ts"></script>
   <script type="module" src="/src/bon.ts"></script>
 </body>

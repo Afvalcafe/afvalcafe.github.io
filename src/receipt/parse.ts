@@ -35,13 +35,13 @@ const NOT_TOTAL = /subtotaal|subtotal|sub-totaal|sub totaal|excl|\bex\b|btw|vat|
 const NOT_ITEM = /subtotaal|subtotal|sub-totaal|sub totaal|btw|b\.t\.w|vat|\bpin\b|pinnen|contant|cash|betaald|wisselgeld|change|ontvangen|retour|saldo|kaart|visa|mastercard|maestro|v pay|v-pay|terminal|\bkassa\b|\bbon\b|tel[.:]|www\.|\.nl\b|\.com\b|kvk|iban|fooi|tip\b|tax|gst|tendered|eftpos|usd\b|service|omschrijving|bedrag|approved|payment|auth|merchant|token/i;
 const DATETIME = /\d{1,2}\s?[-/.]\s?\d{1,2}\s?[-/.]\s?\d{2,4}|\d{1,2}:\d{2}/;
 // "2 X 0,95" or "0,116 kg X 1,98 €/kg": a quantity line that belongs to the name on the line above it.
-const QTY_LINE = /^[\d.,]+\s*(kg|g|l|ml|st|stuks?)?\s*[xX×]\s*[\d.,]*/;
+const QTY_LINE = /^[\d.,]+\s*(kg|g|l|ml|st|stuks?)?\s*[xX×]\s*[\d.,]*\s*(€\s*\/\s*\w+)?$/;
 
 // PaddleOCR reads an O as a 0 inside capitalised words ("JUMB0 LUSDRAAGTAS").
 const fixZeros = (t: string) => t.replace(/(?<=[A-Z])0(?=[A-Z])|(?<=[A-Z]{2})0\b|\b0(?=[A-Z]{2})/g, 'O');
 
 export function parseReceipt(lines: OcrLine[]): Parsed {
-  const rows: ParsedRow[] = [];
+  const items: { text: string; cents: number; qty: number; box: Box; line: number }[] = [];
   let totalCents: number | undefined;
   let totalLine: number | undefined;
   let servicePct: number | undefined;
@@ -76,7 +76,10 @@ export function parseReceipt(lines: OcrLine[]): Parsed {
     const svc = /(service|bediening|fooi|tip)[^%]*?(\d{1,2}(?:[.,]\d{1,2})?)\s*%/i.exec(line);
     if (svc) servicePct = parseCents(svc[2]) !== null ? parseCents(svc[2])! / 100 : undefined;
     const qtyLine = QTY_LINE.test(text) && pending !== undefined;
-    if (!qtyLine && (NOT_ITEM.test(line) || DATETIME.test(line.slice(0, prices[0].index! + prices[0][0].length)))) {
+    // Keywords the reader splits up ("BT W Laag", "Excl. BTW") and VAT rows with a percentage are never items.
+    const squashed = line.toLowerCase().replace(/[\s.]/g, '');
+    const taxRow = /btw|excl|vat|subtotaal|subtotal/.test(squashed) || (/\d\s*%/.test(line) && !svc);
+    if (!qtyLine && (taxRow || NOT_ITEM.test(line) || DATETIME.test(line.slice(0, prices[0].index! + prices[0][0].length)))) {
       pending = undefined;
       return;
     }
@@ -115,10 +118,18 @@ export function parseReceipt(lines: OcrLine[]): Parsed {
       text = fixZeros(text);
     }
     pending = undefined;
-    const units = qty > 1 && cents > 0 ? splitCents(cents, qty) : [cents];
     // A row built from a quantity line shows both lines (name and "2 X 0,95") in its strip.
     const rowBox = qtyLine && pendingBox ? { x0: Math.min(box.x0, pendingBox.x0), y0: Math.min(box.y0, pendingBox.y0), x1: Math.max(box.x1, pendingBox.x1), y1: Math.max(box.y1, pendingBox.y1) } : box;
-    for (const c of units) rows.push({ text, cents: c, box: rowBox, line: index });
+    items.push({ text, cents, qty, box: rowBox, line: index });
+  });
+
+  // "2 Bier 7,00" has the price of the whole line, "2x Toeslag €2,00" the price of one. When the receipt's own total says
+  // which of the two adds up, believe that; otherwise take the line price as the line total.
+  const sumOf = (perUnit: boolean) => items.reduce((n, it) => n + (perUnit ? it.cents * it.qty : it.cents), 0);
+  const perUnit = totalCents !== undefined && sumOf(false) !== totalCents && sumOf(true) === totalCents;
+  const rows: ParsedRow[] = items.flatMap((it) => {
+    const units = it.qty > 1 && it.cents > 0 ? (perUnit ? Array(it.qty).fill(it.cents) : splitCents(it.cents, it.qty)) : [it.cents];
+    return units.map((c) => ({ text: it.text, cents: c, box: it.box, line: it.line }));
   });
   return { rows, totalCents, totalLine, servicePct };
 }

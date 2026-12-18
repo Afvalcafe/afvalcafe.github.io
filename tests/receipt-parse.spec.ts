@@ -125,4 +125,11 @@ test.describe('bon lezen', () => {
     expect(rows.map((r) => [r.text, r.cents])).toEqual([['Ginger beer', 500], ['Ginger beer', 500]]);
     expect(totalCents).toBe(1000);
   });
+  test('Het Schip: prijs per stuk als het totaal dat zegt, en een kop is geen naam', () => {
+    const { rows, totalCents } = parseReceipt(
+      lines('Producten', '2x Toeslag rondleiding Het Schip       €2,00', 'Totaal            €4,00', 'BTW Laag(9%)   €0,33', 'BT W Laag (9 %)   €0,33', 'Excl. BTW   €3,67', 'Pin   €4,00'),
+    );
+    expect(rows.map((r) => [r.text, r.cents])).toEqual([['Toeslag rondleiding Het Schip', 200], ['Toeslag rondleiding Het Schip', 200]]);
+    expect(totalCents).toBe(400);
+  });
 });
